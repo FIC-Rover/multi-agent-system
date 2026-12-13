@@ -1,0 +1,21 @@
+[project]
+name = "multi-agent-system"
+version = "0.1.0"
+description = "API for a multi-agent system built with LangGraph and Deep Agents"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "deepagents",
+    "fastapi",
+    "langchain-google-genai",
+    "langchain-mcp-adapters>=0.3.2",
+    "langgraph",
+    "pydantic>=2",
+    "pydantic-settings",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
