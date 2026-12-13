@@ -8,5 +8,6 @@ from orchestration.graph import build_graph
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.graph = build_graph(Settings())
+    app.state.settings = Settings()
+    app.state.graph = build_graph(app.state.settings)
     yield

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,3 +20,5 @@ class Settings(BaseSettings):
     n8n_api_url: str
     n8n_api_key: SecretStr
     webhook_security_mode: Literal["strict", "moderate"] = "strict"
+    workflow_agent_key: SecretStr | None = None
+    workflow_callback_url: HttpUrl | None = None
