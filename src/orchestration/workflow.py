@@ -3,42 +3,70 @@ import re
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-NATIVE_NODES = {
-    "manualTrigger",
-    "scheduleTrigger",
-    "set",
-    "if",
-    "switch",
-    "filter",
-    "splitOut",
-    "aggregate",
-    "limit",
-    "sort",
-    "merge",
-    "removeDuplicates",
-}
+NodeType = Literal[
+    "connectedApi",
+    "selectListField",
+    "n8n-nodes-base.manualTrigger",
+    "n8n-nodes-base.scheduleTrigger",
+    "n8n-nodes-base.set",
+    "n8n-nodes-base.if",
+    "n8n-nodes-base.switch",
+    "n8n-nodes-base.filter",
+    "n8n-nodes-base.splitOut",
+    "n8n-nodes-base.aggregate",
+    "n8n-nodes-base.limit",
+    "n8n-nodes-base.sort",
+    "n8n-nodes-base.merge",
+    "n8n-nodes-base.removeDuplicates",
+]
 DATA_REF = r'\$(?:json|\("[A-Za-z0-9 _-]+"\)\.(?:first\(\)|item)\.json)(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\d+\])*'
 
 
-class ApiStep(BaseModel):
-    account: str
-    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"]
-    path: str = Field(min_length=1, max_length=500)
+class ApiInputs(BaseModel):
     pathParams: dict[str, Any] = Field(default_factory=dict)
     query: dict[str, Any] = Field(default_factory=dict)
     body: Any = None
+
+
+class ApiStep(ApiInputs):
+    account: str
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"]
+    path: str = Field(min_length=1, max_length=500)
 
     def operation(self) -> dict:
         return self.model_dump(include={"account", "method", "path"})
 
 
+class ListSelection(BaseModel):
+    array: str
+    field: str
+    output: str
+
+    @field_validator("array", "field", "output")
+    @classmethod
+    def check_field_name(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
+            raise ValueError("Use a simple field name.")
+        safe_reference(f"$json.{value}")
+        return value
+
+
 class Node(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    type: str
+    type: NodeType
     typeVersion: float = 1
     parameters: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def normalize_type(cls, value: str) -> str:
+        if isinstance(value, str) and re.fullmatch(
+            r"(?:n8n-nodes-base\.)?connectedApi(?:\.[A-Za-z0-9_-]+)*", value
+        ):
+            return "connectedApi"
+        return value
 
 
 class Edge(BaseModel):
@@ -140,20 +168,35 @@ def render_workflow(draft: WorkflowDraft, callback: str, credential: dict) -> di
                 },
             )
             step_index += 1
-        elif node.type.removeprefix(
-            "n8n-nodes-base."
-        ) in NATIVE_NODES and node.type.startswith("n8n-nodes-base."):
-            check_native_parameters(node.parameters)
+        elif node.type == "selectListField":
+            selection = ListSelection.model_validate(node.parameters)
+            source = f"$json.{selection.array}"
+            data.update(
+                type="n8n-nodes-base.set",
+                typeVersion=3.4,
+                parameters={
+                    "mode": "manual",
+                    "assignments": {
+                        "assignments": [
+                            {
+                                "id": str(uuid4()),
+                                "name": selection.output,
+                                "type": "array",
+                                "value": "={{ (Array.isArray("
+                                + source
+                                + ") ? "
+                                + source
+                                + " : []).map(item => item?."
+                                + selection.field
+                                + ").filter(value => value != null) }}",
+                            }
+                        ]
+                    },
+                    "options": {},
+                },
+            )
         else:
-            node_type = (
-                node.type
-                if re.fullmatch(r"[A-Za-z0-9._@/-]{1,100}", node.type)
-                else "<invalid>"
-            )
-            raise WorkflowDraftError(
-                f"Unsupported node type {node_type}. Use connectedApi for provider calls "
-                "and only the listed native nodes."
-            )
+            check_native_parameters(node.parameters)
         nodes.append(data)
     return {
         "name": draft.name,

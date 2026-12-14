@@ -31,6 +31,12 @@ class PlanRequest(BaseModel):
     accounts: list[Account] = Field(max_length=10)
 
 
+class PublishResponse(BaseModel):
+    answer: str
+    workflowId: str | None = None
+    uncertain: bool = False
+
+
 def internal_settings(
     request: Request, x_workflow_agent_key: Annotated[str, Header()] = ""
 ) -> Settings:
@@ -68,18 +74,18 @@ async def publish(
     draft: WorkflowDraft,
     settings: Annotated[Settings, Depends(internal_settings)],
     x_workflow_token: Annotated[str, Header(min_length=73, max_length=73)],
-):
+) -> PublishResponse:
     workflow_id, uncertain = await publish_workflow(settings, draft, x_workflow_token)
     if workflow_id:
-        return {
-            "answer": f'Đã tạo workflow "{draft.name}". Workflow chưa kích hoạt.',
-            "workflowId": workflow_id,
-        }
+        return PublishResponse(
+            answer=f'Đã tạo workflow "{draft.name}". Workflow chưa kích hoạt.',
+            workflowId=workflow_id,
+        )
     if uncertain:
-        return {
-            "answer": "Chưa xác nhận được kết quả tạo workflow. Hãy kiểm tra n8n trước khi gửi lại.",
-            "uncertain": True,
-        }
-    return {
-        "answer": "Chưa tạo được workflow. Hãy kiểm tra cấu hình n8n và quyền tạo credential."
-    }
+        return PublishResponse(
+            answer="Chưa xác nhận được kết quả tạo workflow. Hãy kiểm tra n8n trước khi gửi lại.",
+            uncertain=True,
+        )
+    return PublishResponse(
+        answer="Chưa tạo được workflow. Hãy kiểm tra cấu hình n8n và quyền tạo credential."
+    )
