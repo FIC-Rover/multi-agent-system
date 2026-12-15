@@ -1,10 +1,12 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 
-from agents.n8n.agent import run_n8n_agent
+from langgraph.graph.state import CompiledStateGraph
+
+from agents.base import build_base_agent
 from core.config import Settings
 
-type AgentRunner = Callable[[str, Settings], Awaitable[str]]
+type AgentFactory = Callable[[Settings], CompiledStateGraph]
 
-AGENTS: dict[str, AgentRunner] = {
-    "n8n_workflow": run_n8n_agent,
+AGENTS: dict[str, AgentFactory] = {
+    "base": build_base_agent,
 }

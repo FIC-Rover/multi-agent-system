@@ -10,7 +10,6 @@ dependencies = [
     "httpx",
     "langchain",
     "langchain-google-genai",
-    "langchain-mcp-adapters>=0.3.2",
     "langgraph",
     "pydantic>=2",
     "pydantic-settings",

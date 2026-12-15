@@ -1,20 +1,16 @@
 import httpx
 from langchain.tools import tool
+from pydantic import SecretStr
 
-from core.config import Settings
 
-
-def tavily_search_tool(settings: Settings):
+def tavily_search_tool(api_key: SecretStr):
     @tool
     async def tavily_search(query: str) -> list[dict] | str:
-        """Search the public web with Tavily. Use queries without secrets or private data."""
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 response = await client.post(
                     "https://api.tavily.com/search",
-                    headers={
-                        "Authorization": f"Bearer {settings.tavily_api_key.get_secret_value()}"
-                    },
+                    headers={"Authorization": f"Bearer {api_key.get_secret_value()}"},
                     json={"query": query, "max_results": 5},
                 )
                 response.raise_for_status()
